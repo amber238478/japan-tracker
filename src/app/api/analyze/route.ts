@@ -134,8 +134,8 @@ const PROMPT = `你是一個日本收據辨識助手。分析這張收據圖片�
 - itemsJa: 品項日文原文，逗號分隔
 - amountJPY: 最終付款金額（整數，日幣）
 - category: 只能是以下其中一個：餐飲、交通、購物、門票、住宿、藥品、代買、其他
-- paymentMethod: 只能是：現金、信用卡-星展、信用卡-熊本熊、Suica、PayPay、其他
-- date: 收據日期 YYYY-MM-DD 格式，若看不出來用今天
+- paymentMethod: 只能是：現金、信用卡-星展、信用卡-熊本熊、Suica、ICOCA、PayPay、其他
+- date: 收據日期 YYYY-MM-DD 格式，看不出來就回空字串，不要猜
 - notes: 稅制或折扣資訊（若無則空字串）
 - lineItems: 收據上的每一個品項（陣列），每項包含：
   - name: 繁體中文品名（簡短）

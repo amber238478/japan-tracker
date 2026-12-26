@@ -7,14 +7,14 @@ import { buildTripReport } from '@/lib/tripReport'
 import { attribute, personalTotal } from '@/lib/split'
 import { Receipt, Currency } from '@/lib/types'
 import { fetchReceipts } from '@/lib/fetchReceipts'
-import { isShopping, nestSubcategories } from '@/lib/categories'
+import { countsAsShopping, nestSubcategories } from '@/lib/categories'
+import { paymentsIn } from '@/lib/payments'
 
 const CATEGORIES = ['餐飲', '交通', '購物', '門票', '住宿', '藥品', '代買', '其他']
 const CAT_COLORS: Record<string, string> = {
   '餐飲': '#4A7A42', '交通': '#3A6AAA', '購物': '#C4875A',
   '門票': '#7A5AA8', '住宿': '#2A7A9A', '藥品': '#C04040', '代買': '#B38700', '其他': '#A09A90'
 }
-const PAYMENTS = ['現金', '信用卡-星展', '信用卡-熊本熊', '信用卡', 'Suica', 'PayPay', '其他']
 
 // 合計統計：以原始金額計算，含各人付費小計
 function buildCombinedStats(receipts: Receipt[], currency: Currency, user1: string, user2: string) {
@@ -31,7 +31,7 @@ function buildCombinedStats(receipts: Receipt[], currency: Currency, user1: stri
       user2Amt: c !== '代買' ? recs.filter(r => r.paidBy === user2).reduce((a, r) => a + r.amount, 0) : 0,
     } : null
   }).filter((c): c is NonNullable<typeof c> => c !== null).sort((a, b) => (a.isDeduction ? 1 : 0) - (b.isDeduction ? 1 : 0) || b.amt - a.amt)
-  const byPayment = PAYMENTS.map(p => ({
+  const byPayment = paymentsIn(filtered).map(p => ({
     name: p, amt: filtered.filter(r => r.paymentMethod === p && r.category !== '代買').reduce((a, r) => a + r.amount, 0)
   })).filter(p => p.amt > 0).sort((a, b) => b.amt - a.amt)
   const top10 = [...filtered].filter(r => r.category !== '代買').sort((a, b) => b.amount - a.amount).slice(0, 10)
@@ -54,7 +54,7 @@ function buildPersonStats(receipts: Receipt[], currency: Currency, user: string,
   // 支付方式：只計算該人實際付款的收據（現金流）
   const myPaid = filtered.filter(r => r.paidBy === user)
   const myPaidTotal = myPaid.reduce((a, r) => a + r.amount, 0)
-  const byPayment = PAYMENTS.map(p => ({
+  const byPayment = paymentsIn(filtered).map(p => ({
     name: p, amt: myPaid.filter(r => r.paymentMethod === p).reduce((a, r) => a + r.amount, 0)
   })).filter(p => p.amt > 0).sort((a, b) => b.amt - a.amt)
   // 前十名：依該人歸屬金額排序
@@ -157,7 +157,7 @@ export default function StatsPage() {
 
         {/* 總支出（不含購物）— 三個分頁都顯示 */}
         {!loading && (() => {
-          const nonShop = tripReceipts.filter(r => !isShopping(r.category))
+          const nonShop = tripReceipts.filter(r => !countsAsShopping(r.category))
           const users: [string, string][] = tab === 'user1' ? [[settings.user1, settings.user2]]
             : tab === 'user2' ? [[settings.user2, settings.user1]]
             : [[settings.user1, settings.user2], [settings.user2, settings.user1]]

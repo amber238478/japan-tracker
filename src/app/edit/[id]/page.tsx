@@ -8,10 +8,10 @@ import { LineItemsEditor } from '@/components/LineItems'
 import { isItemMode, withShares, withoutShares, recalc } from '@/lib/itemShare'
 import SplitShare from '@/components/SplitShare'
 import { catLabel } from '@/lib/categories'
+import { paymentOptions } from '@/lib/payments'
 import { compressForStorage } from '@/lib/image'
 
 const CATEGORIES: Category[] = ['餐飲', '交通', '購物', '門票', '住宿', '藥品', '代買', '其他']
-const PAYMENTS: PaymentMethod[] = ['現金', '信用卡-星展', '信用卡-熊本熊', 'Suica', 'PayPay', '其他']
 
 export default function EditPage() {
   const router = useRouter()
@@ -145,7 +145,7 @@ export default function EditPage() {
           <div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 6 }}>支付方式</div>
             <select value={form.paymentMethod ?? '現金'} onChange={e => set('paymentMethod', e.target.value)}>
-              {PAYMENTS.map(p => <option key={p}>{p}</option>)}
+              {paymentOptions(form.paymentMethod).map(p => <option key={p}>{p}</option>)}
             </select>
           </div>
         </div>

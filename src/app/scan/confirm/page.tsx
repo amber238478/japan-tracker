@@ -2,16 +2,17 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getSettings, getActiveTrip } from '@/lib/settings'
-import { Category, PaymentMethod, Receipt } from '@/lib/types'
-import { markReceiptsDirty } from '@/lib/fetchReceipts'
+import { Category, Receipt } from '@/lib/types'
+import { confirmNotDuplicate, markReceiptsDirty } from '@/lib/fetchReceipts'
 import { SCANNED_PHOTO_KEY } from '@/lib/image'
 import { LineItemsEditor } from '@/components/LineItems'
 import { isItemMode, withShares, withoutShares, recalc } from '@/lib/itemShare'
 import SplitShare from '@/components/SplitShare'
 import { catLabel } from '@/lib/categories'
+import { localToday } from '@/lib/date'
+import { PAYMENTS, paymentOptions } from '@/lib/payments'
 
 const CATEGORIES: Category[] = ['餐飲', '交通', '購物', '門票', '住宿', '藥品', '代買', '其他']
-const PAYMENTS: PaymentMethod[] = ['現金', '信用卡-星展', '信用卡-熊本熊', 'Suica', 'PayPay', '其他']
 
 export default function ConfirmPage() {
   const router = useRouter()
@@ -30,12 +31,14 @@ export default function ConfirmPage() {
     try { setPhoto(sessionStorage.getItem(SCANNED_PHOTO_KEY)) } catch {}
     setForm({
       ...data,
+      category: CATEGORIES.includes(data.category) ? data.category : '其他',
+      paymentMethod: (PAYMENTS as string[]).includes(data.paymentMethod) ? data.paymentMethod : '其他',
       amount: data.amountJPY ?? data.amount ?? 0,
       currency: 'JPY',
       paidBy: s.user1,
       splitWith: null,
       splitRatio: 0.5,
-      date: data.date || new Date().toISOString().split('T')[0],
+      date: data.date || localToday(),
       trip: trip.name,
       lineItems: Array.isArray(data.lineItems)
         ? data.lineItems
@@ -48,12 +51,16 @@ export default function ConfirmPage() {
   const set = (key: keyof Receipt, val: any) => setForm(f => ({ ...f, [key]: val }))
 
   const save = async () => {
+    const amount = Math.round(Number(form.amount))
+    if (!form.items?.trim() || !amount) return alert('請填寫品項和金額')
+    if (!form.date) return alert('請填寫日期')
     setSaving(true)
     try {
+      if (!(await confirmNotDuplicate({ ...form, amount }))) return
       const res = await fetch('/api/notion', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(photo ? { ...form, photo } : form)
+        body: JSON.stringify(photo ? { ...form, amount, photo } : { ...form, amount })
       })
       const d = await res.json()
       if (!d.success) { alert('儲存失敗：' + (d.error || '未知錯誤')); return }
@@ -129,7 +136,7 @@ export default function ConfirmPage() {
           <div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 6 }}>支付方式</div>
             <select value={form.paymentMethod ?? '現金'} onChange={e => set('paymentMethod', e.target.value)}>
-              {PAYMENTS.map(p => <option key={p}>{p}</option>)}
+              {paymentOptions(form.paymentMethod).map(p => <option key={p}>{p}</option>)}
             </select>
           </div>
         </div>

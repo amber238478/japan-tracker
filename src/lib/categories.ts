@@ -7,6 +7,12 @@ export const SHOPPING_CATEGORIES = ['購物', '藥品']
 
 export const isShopping = (category: string) => SHOPPING_CATEGORIES.includes(category)
 
+/**
+ * 算「不含購物」時要排除的類別：購物、藥品，還有代買。
+ * 代買是從購物金額裡扣回的負數，購物已經整筆排除，就不能再從吃住交通裡扣一次。
+ */
+export const countsAsShopping = (category: string) => isShopping(category) || category === '代買'
+
 /** 標籤、下拉選單上顯示的名稱 */
 export const catLabel = (category: string) =>
   SUB_PARENT[category] ? `${SUB_PARENT[category]} › ${category}` : category

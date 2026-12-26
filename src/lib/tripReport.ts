@@ -48,8 +48,10 @@ export function buildTripReport(receipts: Receipt[], trip: Trip, settings: AppSe
 
   const jpy = receipts.filter(r => r.currency !== 'TWD')
   const twd = receipts.filter(r => r.currency === 'TWD')
-  const jpyTotal = jpy.reduce((a, r) => a + r.amount, 0)
-  const twdTotal = twd.reduce((a, r) => a + r.amount, 0)
+  // 代買要扣掉（和 App 其他畫面一致）
+  const net = (recs: Receipt[]) => recs.reduce((a, r) => a + (r.category === '代買' ? -r.amount : r.amount), 0)
+  const jpyTotal = net(jpy)
+  const twdTotal = net(twd)
 
   const lines: string[] = []
   lines.push(`🗒 ${trip.name} 旅行報表`)

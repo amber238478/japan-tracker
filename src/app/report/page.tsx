@@ -5,7 +5,8 @@ import { calcSplit, attribute } from '@/lib/split'
 import { Receipt } from '@/lib/types'
 import { fetchReceipts } from '@/lib/fetchReceipts'
 import { exportElementToPdf, isStandaloneApp, sharePdf } from '@/lib/pdfExport'
-import { isShopping, catLabel, nestSubcategories } from '@/lib/categories'
+import { isShopping, countsAsShopping, catLabel, nestSubcategories } from '@/lib/categories'
+import { paymentsIn } from '@/lib/payments'
 
 const CATEGORIES = ['餐飲', '交通', '購物', '門票', '住宿', '藥品', '代買', '其他']
 const CAT_COLORS: Record<string, string> = {
@@ -42,12 +43,12 @@ function PersonSection({ name, recs, otherName }: { name: string; recs: Receipt[
       </h3>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 8, fontSize: 11, color: '#333' }}>
         {jpyTotal > 0 && (
-          <span>日幣 <strong>¥{(jpyTotal - jpyShop).toLocaleString()}</strong>
+          <span>日幣 <strong>¥{total(jpy.filter(r => !countsAsShopping(r.category))).toLocaleString()}</strong>
             {jpyShop > 0 && <span style={{ color: '#888' }}>（不含購物）· 購物<strong style={{ color: '#C4875A' }}>¥{jpyShop.toLocaleString()}</strong> · 含購物 ¥{jpyTotal.toLocaleString()}</span>}
           </span>
         )}
         {twdTotal > 0 && (
-          <span>台幣 <strong>NT${(twdTotal - twdShop).toLocaleString()}</strong>
+          <span>台幣 <strong>NT${total(twd.filter(r => !countsAsShopping(r.category))).toLocaleString()}</strong>
             {twdShop > 0 && <span style={{ color: '#888' }}>（不含購物）· 購物<strong style={{ color: '#C4875A' }}>NT${twdShop.toLocaleString()}</strong></span>}
           </span>
         )}
@@ -189,8 +190,7 @@ export default function ReportPage() {
   const showJpy = Math.abs(split.JPY.balance) >= 100
   const showTwd = Math.abs(split.TWD.balance) >= 30
 
-  const PAYMENTS = ['現金', '信用卡-星展', '信用卡-熊本熊', '信用卡', 'Suica', 'PayPay', '其他']
-  const payRows = PAYMENTS.map(p => ({
+  const payRows = paymentsIn(jpy).map(p => ({
     name: p,
     amt: jpy.filter(r => r.paymentMethod === p && r.category !== '代買').reduce((a, r) => a + r.amount, 0)
   })).filter(p => p.amt > 0).sort((a, b) => b.amt - a.amt)
@@ -311,8 +311,8 @@ export default function ReportPage() {
 <section style="margin-bottom:18px">
   <h3>旅程總支出</h3>
   <div style="display:flex;gap:32px;font-size:13px">
-    ${grossJpy > 0 ? `<div>日幣${shopJpy > 0 ? '（不含購物）' : ''}<br><strong style="font-size:17px">¥${(jpyTotal - shopJpy).toLocaleString()}</strong>${proxyJpy > 0 ? `<div style="font-size:10px;color:#aaa;margin-top:3px">毛額 ¥${grossJpy.toLocaleString()} · 代買 −¥${proxyJpy.toLocaleString()}</div>` : ''}${shopJpy > 0 ? `<div style="font-size:11px;color:#555;margin-top:3px"><span style="color:#C4875A">購物 ¥${shopJpy.toLocaleString()}</span> · 含購物 ¥${jpyTotal.toLocaleString()}</div>` : ''}</div>` : ''}
-    ${grossTwd > 0 ? `<div>台幣${shopTwd > 0 ? '（不含購物）' : ''}<br><strong style="font-size:17px">NT$${(twdTotal - shopTwd).toLocaleString()}</strong>${proxyTwd > 0 ? `<div style="font-size:10px;color:#aaa;margin-top:3px">毛額 NT$${grossTwd.toLocaleString()} · 代買 −NT$${proxyTwd.toLocaleString()}</div>` : ''}${shopTwd > 0 ? `<div style="font-size:11px;color:#555;margin-top:3px"><span style="color:#C4875A">購物 NT$${shopTwd.toLocaleString()}</span> · 含購物 NT$${twdTotal.toLocaleString()}</div>` : ''}</div>` : ''}
+    ${grossJpy > 0 ? `<div>日幣${shopJpy > 0 ? '（不含購物）' : ''}<br><strong style="font-size:17px">¥${(grossJpy - shopJpy).toLocaleString()}</strong>${proxyJpy > 0 ? `<div style="font-size:10px;color:#aaa;margin-top:3px">毛額 ¥${grossJpy.toLocaleString()} · 代買 −¥${proxyJpy.toLocaleString()}</div>` : ''}${shopJpy > 0 ? `<div style="font-size:11px;color:#555;margin-top:3px"><span style="color:#C4875A">購物 ¥${shopJpy.toLocaleString()}</span> · 含購物 ¥${jpyTotal.toLocaleString()}</div>` : ''}</div>` : ''}
+    ${grossTwd > 0 ? `<div>台幣${shopTwd > 0 ? '（不含購物）' : ''}<br><strong style="font-size:17px">NT$${(grossTwd - shopTwd).toLocaleString()}</strong>${proxyTwd > 0 ? `<div style="font-size:10px;color:#aaa;margin-top:3px">毛額 NT$${grossTwd.toLocaleString()} · 代買 −NT$${proxyTwd.toLocaleString()}</div>` : ''}${shopTwd > 0 ? `<div style="font-size:11px;color:#555;margin-top:3px"><span style="color:#C4875A">購物 NT$${shopTwd.toLocaleString()}</span> · 含購物 NT$${twdTotal.toLocaleString()}</div>` : ''}</div>` : ''}
   </div>
 </section>
 
@@ -444,14 +444,14 @@ ${top10twd.length > 0 ? `
           <div style={{ display: 'flex', gap: 32, fontSize: 13 }}>
             {grossJpy > 0 && (
               <div>
-                日幣{shopJpy > 0 ? '（不含購物）' : ''}<br /><strong style={{ fontSize: 17 }}>¥{(jpyTotal - shopJpy).toLocaleString()}</strong>
+                日幣{shopJpy > 0 ? '（不含購物）' : ''}<br /><strong style={{ fontSize: 17 }}>¥{(grossJpy - shopJpy).toLocaleString()}</strong>
                 {proxyJpy > 0 && <div style={{ fontSize: 10, color: '#aaa', marginTop: 3 }}>毛額 ¥{grossJpy.toLocaleString()} · 代買 −¥{proxyJpy.toLocaleString()}</div>}
                 {shopJpy > 0 && <div style={{ fontSize: 11, color: '#555', marginTop: 3 }}><span style={{ color: '#C4875A' }}>購物 ¥{shopJpy.toLocaleString()}</span> · 含購物 ¥{jpyTotal.toLocaleString()}</div>}
               </div>
             )}
             {grossTwd > 0 && (
               <div>
-                台幣{shopTwd > 0 ? '（不含購物）' : ''}<br /><strong style={{ fontSize: 17 }}>NT${(twdTotal - shopTwd).toLocaleString()}</strong>
+                台幣{shopTwd > 0 ? '（不含購物）' : ''}<br /><strong style={{ fontSize: 17 }}>NT${(grossTwd - shopTwd).toLocaleString()}</strong>
                 {proxyTwd > 0 && <div style={{ fontSize: 10, color: '#aaa', marginTop: 3 }}>毛額 NT${grossTwd.toLocaleString()} · 代買 −NT${proxyTwd.toLocaleString()}</div>}
                 {shopTwd > 0 && <div style={{ fontSize: 11, color: '#555', marginTop: 3 }}><span style={{ color: '#C4875A' }}>購物 NT${shopTwd.toLocaleString()}</span> · 含購物 NT${twdTotal.toLocaleString()}</div>}
               </div>

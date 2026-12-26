@@ -3,14 +3,15 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getSettings, getActiveTrip } from '@/lib/settings'
 import { Category, PaymentMethod } from '@/lib/types'
-import { markReceiptsDirty } from '@/lib/fetchReceipts'
+import { confirmNotDuplicate, markReceiptsDirty } from '@/lib/fetchReceipts'
 import SplitShare from '@/components/SplitShare'
 import ScanOverlay from '@/components/ScanOverlay'
 import { useReceiptScan } from '@/lib/useReceiptScan'
 import { catLabel } from '@/lib/categories'
+import { localToday } from '@/lib/date'
+import { paymentOptions } from '@/lib/payments'
 
 const CATEGORIES: Category[] = ['餐飲', '交通', '購物', '門票', '住宿', '藥品', '代買', '其他']
-const PAYMENTS: PaymentMethod[] = ['現金', '信用卡-星展', '信用卡-熊本熊', 'Suica', 'PayPay', '其他']
 
 export default function AddPage() {
   const router = useRouter()
@@ -22,7 +23,7 @@ export default function AddPage() {
   const [form, setForm] = useState({
     items: '', storeName: '', amount: '', currency: 'JPY' as 'JPY' | 'TWD',
     category: '餐飲' as Category, paymentMethod: '現金' as PaymentMethod,
-    date: new Date().toISOString().split('T')[0],
+    date: localToday(),
     paidBy: s.user1, splitWith: null as string | null, splitRatio: 0.5, proxyFor: '', notes: '',
     storeNameJa: '', itemsJa: '', region: '', trip: trip.name,
   })
@@ -34,6 +35,7 @@ export default function AddPage() {
     setSaving(true)
     try {
       const amount = Math.round(Number(form.amount))
+      if (!(await confirmNotDuplicate({ ...form, amount }))) return
       const res = await fetch('/api/notion', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -102,7 +104,7 @@ export default function AddPage() {
           <div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', letterSpacing: '0.06em', marginBottom: 6 }}>支付方式</div>
             <select value={form.paymentMethod} onChange={e => set('paymentMethod', e.target.value)}>
-              {PAYMENTS.map(p => <option key={p}>{p}</option>)}
+              {paymentOptions(form.paymentMethod).map(p => <option key={p}>{p}</option>)}
             </select>
           </div>
         </div>

@@ -39,11 +39,18 @@ export default function HistoryPage() {
 
   const deleteItem = async (r: Receipt) => {
     if (!confirm('確定刪除？')) return
-    await fetch('/api/notion/update', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ notionId: r.notionId })
-    })
+    try {
+      const res = await fetch('/api/notion/update', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notionId: r.notionId })
+      })
+      const d = await res.json()
+      if (!d.success) { alert('刪除失敗：' + (d.error || '未知錯誤')); return }
+    } catch {
+      alert('刪除失敗，請檢查網路後再試一次')
+      return
+    }
     markReceiptsDirty()
     setReceipts(prev => prev.filter(x => x.notionId !== r.notionId))
   }

@@ -12,6 +12,14 @@ async function getPropertyNames(): Promise<Set<string>> {
   return schemaCache
 }
 
+// Notion 每段文字上限 2000 字，長內容（例如藥妝店一長串品項）要分段存、讀回來再接起來
+function textChunks(s: string) {
+  const out: { text: { content: string } }[] = []
+  for (let i = 0; i < s.length; i += 1900) out.push({ text: { content: s.slice(i, i + 1900) } })
+  return out
+}
+const joinText = (parts: any): string => (parts ?? []).map((t: any) => t.plain_text ?? '').join('')
+
 const LINE_ITEMS_PROP = '明細'
 
 // 明細以 JSON 存在 rich_text 欄位；資料庫沒有這個欄位時自動建立
@@ -102,22 +110,22 @@ function parsePage(page: any): Receipt {
   return {
     notionId: page.id,
     trip: p['行程']?.select?.name ?? '',
-    storeName: p['商店名稱']?.rich_text?.[0]?.plain_text ?? '',
-    storeNameJa: p['商店日文']?.rich_text?.[0]?.plain_text ?? '',
-    items: p['項目']?.title?.[0]?.plain_text ?? '',
-    itemsJa: p['商品日文']?.rich_text?.[0]?.plain_text ?? '',
+    storeName: joinText(p['商店名稱']?.rich_text),
+    storeNameJa: joinText(p['商店日文']?.rich_text),
+    items: joinText(p['項目']?.title),
+    itemsJa: joinText(p['商品日文']?.rich_text),
     amount: currency === 'TWD' ? (p['金額TWD']?.number ?? 0) : (p['金額JPY']?.number ?? 0),
     currency,
     category: p['類別']?.select?.name ?? '其他',
     paymentMethod: p['支付方式']?.select?.name ?? '現金',
     date: p['日期']?.date?.start ?? '',
-    region: p['地區']?.rich_text?.[0]?.plain_text ?? '',
-    paidBy: p['付款人']?.rich_text?.[0]?.plain_text ?? '',
+    region: joinText(p['地區']?.rich_text),
+    paidBy: joinText(p['付款人']?.rich_text),
     // 空字串 = 不分帳（計算也是這樣看），統一成 null，避免畫面誤顯示成 AA 分帳
-    splitWith: p['分帳對象']?.rich_text?.[0]?.plain_text || null,
+    splitWith: joinText(p['分帳對象']?.rich_text) || null,
     splitRatio: p['分帳比例']?.number ?? 0.5,
-    proxyFor: p['代買對象']?.rich_text?.[0]?.plain_text ?? '',
-    notes: p['備註']?.rich_text?.[0]?.plain_text ?? '',
+    proxyFor: joinText(p['代買對象']?.rich_text),
+    notes: joinText(p['備註']?.rich_text),
     lineItems: parseLineItems(p[LINE_ITEMS_PROP]),
     photoUrl: (() => { const f = p[PHOTO_PROP]?.files?.[0]; return f?.file?.url ?? f?.external?.url ?? undefined })(),
   }
@@ -196,25 +204,25 @@ export async function addReceipt(r: Receipt): Promise<string> {
   const hasTripField = propNames.has('行程')
 
   const properties: any = {
-    '項目': { title: [{ text: { content: r.items ?? '' } }] },
-    '商店名稱': { rich_text: [{ text: { content: r.storeName ?? '' } }] },
-    '商店日文': { rich_text: [{ text: { content: r.storeNameJa ?? '' } }] },
-    '商品日文': { rich_text: [{ text: { content: r.itemsJa ?? '' } }] },
+    '項目': { title: textChunks(r.items ?? '') },
+    '商店名稱': { rich_text: textChunks(r.storeName ?? '') },
+    '商店日文': { rich_text: textChunks(r.storeNameJa ?? '') },
+    '商品日文': { rich_text: textChunks(r.itemsJa ?? '') },
     '日期': { date: { start: r.date } },
     // 沒有 金額TWD 欄位時，TWD 金額暫存於 金額JPY 以免遺失（之後新增欄位即可正確分流）
     '金額JPY': { number: (currency === 'JPY' || !hasTwdField) ? r.amount : 0 },
     '類別': { select: { name: r.category } },
     '支付方式': { select: { name: r.paymentMethod } },
-    '地區': { rich_text: [{ text: { content: r.region ?? '' } }] },
-    '付款人': { rich_text: [{ text: { content: r.paidBy ?? '' } }] },
-    '分帳對象': { rich_text: [{ text: { content: r.splitWith ?? '' } }] },
+    '地區': { rich_text: textChunks(r.region ?? '') },
+    '付款人': { rich_text: textChunks(r.paidBy ?? '') },
+    '分帳對象': { rich_text: textChunks(r.splitWith ?? '') },
     '分帳比例': { number: r.splitRatio },
-    '備註': { rich_text: [{ text: { content: r.notes ?? '' } }] },
+    '備註': { rich_text: textChunks(r.notes ?? '') },
   }
   if (hasCurrencyField) properties['幣別'] = { select: { name: currency } }
   if (hasTwdField) properties['金額TWD'] = { number: currency === 'TWD' ? r.amount : 0 }
   if (hasTripField && r.trip) properties['行程'] = { select: { name: r.trip } }
-  if (propNames.has('代買對象')) properties['代買對象'] = { rich_text: [{ text: { content: r.proxyFor ?? '' } }] }
+  if (propNames.has('代買對象')) properties['代買對象'] = { rich_text: textChunks(r.proxyFor ?? '') }
   if (r.lineItems?.length && await ensureLineItemsProp(propNames)) properties[LINE_ITEMS_PROP] = lineItemsToRichText(r.lineItems)
 
   const page = await notion.pages.create({ parent: { database_id: DB_ID }, properties })
@@ -229,8 +237,8 @@ export async function updateReceipt(notionId: string, r: Partial<Receipt>) {
 
   const props: any = {}
   if (r.trip !== undefined && hasTripField) props['行程'] = { select: { name: r.trip } }
-  if (r.items !== undefined) props['項目'] = { title: [{ text: { content: r.items } }] }
-  if (r.storeName !== undefined) props['商店名稱'] = { rich_text: [{ text: { content: r.storeName } }] }
+  if (r.items !== undefined) props['項目'] = { title: textChunks(r.items) }
+  if (r.storeName !== undefined) props['商店名稱'] = { rich_text: textChunks(r.storeName) }
   if (r.amount !== undefined && r.currency !== undefined) {
     if (hasCurrencyField) props['幣別'] = { select: { name: r.currency } }
     props['金額JPY'] = { number: (r.currency === 'JPY' || !hasTwdField) ? r.amount : 0 }
@@ -239,11 +247,11 @@ export async function updateReceipt(notionId: string, r: Partial<Receipt>) {
   if (r.category !== undefined) props['類別'] = { select: { name: r.category } }
   if (r.paymentMethod !== undefined) props['支付方式'] = { select: { name: r.paymentMethod } }
   if (r.date !== undefined) props['日期'] = { date: { start: r.date } }
-  if (r.paidBy !== undefined) props['付款人'] = { rich_text: [{ text: { content: r.paidBy } }] }
-  if (r.splitWith !== undefined) props['分帳對象'] = { rich_text: [{ text: { content: r.splitWith ?? '' } }] }
+  if (r.paidBy !== undefined) props['付款人'] = { rich_text: textChunks(r.paidBy) }
+  if (r.splitWith !== undefined) props['分帳對象'] = { rich_text: textChunks(r.splitWith ?? '') }
   if (r.splitRatio !== undefined) props['分帳比例'] = { number: r.splitRatio }
-  if (r.proxyFor !== undefined && propNames.has('代買對象')) props['代買對象'] = { rich_text: [{ text: { content: r.proxyFor ?? '' } }] }
-  if (r.notes !== undefined) props['備註'] = { rich_text: [{ text: { content: r.notes } }] }
+  if (r.proxyFor !== undefined && propNames.has('代買對象')) props['代買對象'] = { rich_text: textChunks(r.proxyFor ?? '') }
+  if (r.notes !== undefined) props['備註'] = { rich_text: textChunks(r.notes) }
   if (r.lineItems !== undefined && (propNames.has(LINE_ITEMS_PROP) || (r.lineItems.length && await ensureLineItemsProp(propNames)))) {
     props[LINE_ITEMS_PROP] = lineItemsToRichText(r.lineItems)
   }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import ClientLogger from '@/components/ClientLogger'
+import LoadErrorBanner from '@/components/LoadErrorBanner'
 import SettingsSync from '@/components/SettingsSync'
 
 // iOS 點輸入框時不要自動放大畫面
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ClientLogger />
         <SettingsSync />
+        <LoadErrorBanner />
         {children}
       </body>
     </html>

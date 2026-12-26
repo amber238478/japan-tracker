@@ -4,12 +4,13 @@ import { useRouter } from 'next/navigation'
 import { getRawSettings, saveSettings, groupTrips, tripLabel } from '@/lib/settings'
 import { AppSettings, Trip } from '@/lib/types'
 import { useCallback } from 'react'
+import { localToday } from '@/lib/date'
 import { exportReport } from '@/lib/report'
 
 function newTripDraft(): Trip {
   return {
     name: '',
-    tripStart: new Date().toISOString().split('T')[0],
+    tripStart: localToday(),
     tripDays: 7,
     budget: 100000,
     exchangeRate: 0.21,

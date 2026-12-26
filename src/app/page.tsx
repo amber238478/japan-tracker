@@ -7,7 +7,8 @@ import { calcSplit, personalTotal } from '@/lib/split'
 import { Receipt } from '@/lib/types'
 import { fetchReceipts } from '@/lib/fetchReceipts'
 import { LineItemsView } from '@/components/LineItems'
-import { isShopping, catLabel } from '@/lib/categories'
+import { countsAsShopping, catLabel } from '@/lib/categories'
+import { localToday } from '@/lib/date'
 
 const TAG_MAP: Record<string, string> = {
   '餐飲': 'tag-食', '交通': 'tag-交', '購物': 'tag-購',
@@ -30,7 +31,7 @@ export default function Home() {
   const trip = getActiveTrip(settings)
   const visibleTrips = settings.trips.filter(t => !t.archived)
   const tripReceipts = receipts.filter(r => receiptBelongsToTrip(r.trip, settings))
-  const today = new Date().toISOString().split('T')[0]
+  const today = localToday()
   // 檢查 today 是否在 trip 範圍內，若不在就顯示真實的 today 並把 Day 顯示成「—」
   const tripStartObj = new Date(trip.tripStart)
   const tripEndObj = new Date(trip.tripStart)
@@ -96,7 +97,7 @@ export default function Home() {
       return () => document.removeEventListener('click', onDocClick)
     }, [])
   // 右上角累計：不含「購物」（含子分類藥品）
-  const nonShopping = tripReceipts.filter(r => !isShopping(r.category))
+  const nonShopping = tripReceipts.filter(r => !countsAsShopping(r.category))
   const tripJPY = personalTotal(nonShopping, 'JPY', settings.user1, settings.user2)
   const tripTWD = personalTotal(nonShopping, 'TWD', settings.user1, settings.user2)
   const split = calcSplit(tripReceipts, settings.user1, settings.user2)
