@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { denyIfLoggedOut } from '@/lib/auth'
 
 // 模型清單：gemini-flash-latest 是 Google 維護的別名，舊模型下架時會自動指到新版。
 // 可在 Vercel 設定 GEMINI_MODELS（逗號分隔）覆寫，不用改程式。
@@ -150,6 +151,8 @@ const PROMPT = `你是一個日本收據辨識助手。分析這張收據圖片�
 {"storeName":"","storeNameJa":"","items":"","itemsJa":"","amountJPY":0,"category":"餐飲","paymentMethod":"現金","date":"","notes":"","lineItems":[{"name":"","nameJa":"","qty":1,"price":0}]}`
 
 export async function POST(req: NextRequest) {
+  const denied = denyIfLoggedOut(req)
+  if (denied) return denied
   try {
     const { imageBase64, mimeType } = await req.json()
     const apiKey = process.env.GEMINI_API_KEY

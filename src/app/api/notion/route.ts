@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { denyIfLoggedOut } from '@/lib/auth'
 import { getReceipts, addReceipt, attachPhoto } from '@/lib/notion'
 import { getCached, setCached, invalidateCache } from '@/lib/receiptsCache'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
+  const denied = denyIfLoggedOut(req)
+  if (denied) return denied
   try {
     const since = Number(req.nextUrl.searchParams.get('since') ?? 0) || 0
     const cached = getCached(since)
@@ -20,6 +23,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = denyIfLoggedOut(req)
+  if (denied) return denied
   try {
     const { photo, ...receipt } = await req.json()
     const id = await addReceipt(receipt)

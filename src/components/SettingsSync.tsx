@@ -5,6 +5,7 @@ import { pullSettings, autoSelectTripByDate } from '@/lib/settings'
 /** App 開啟時從 Notion 同步旅行清單和名字；有變動就重新整理一次畫面 */
 export default function SettingsSync() {
   useEffect(() => {
+    if (window.location.pathname === '/login') return // 還沒登入，登入後再同步
     let done = false
     try { done = sessionStorage.getItem('settings-synced') === '1' } catch {}
     if (done) return

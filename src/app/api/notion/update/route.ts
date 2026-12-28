@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { denyIfLoggedOut } from '@/lib/auth'
 import { updateReceipt, deleteReceipt, getReceipt } from '@/lib/notion'
 import { invalidateCache } from '@/lib/receiptsCache'
 
@@ -6,6 +7,8 @@ export const dynamic = 'force-dynamic'
 
 // 讀取單筆（直接問 Notion，不經快取）— 編輯頁使用
 export async function GET(req: NextRequest) {
+  const denied = denyIfLoggedOut(req)
+  if (denied) return denied
   try {
     const id = req.nextUrl.searchParams.get('id')
     if (!id) return NextResponse.json({ success: false, error: 'missing id' }, { status: 400 })
@@ -17,6 +20,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = denyIfLoggedOut(req)
+  if (denied) return denied
   try {
     const { notionId, data } = await req.json()
     await updateReceipt(notionId, data)
@@ -28,6 +33,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const denied = denyIfLoggedOut(req)
+  if (denied) return denied
   try {
     const { notionId } = await req.json()
     await deleteReceipt(notionId)
